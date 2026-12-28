@@ -124,21 +124,21 @@ public class BitrateTests
     }
 
     [Fact]
-    public void CodecDefaultsToH264WithCrf18()
+    public void CodecDefaultsToHevcWithCrf22()
     {
         Opt o = Opt.Parse(new[] { "--input", "clip.mp4" });
 
-        Assert.Equal("h264", o.Codec);
-        Assert.Equal(18, o.EffectiveCrf);
+        Assert.Equal("hevc", o.Codec);
+        Assert.Equal(22, o.EffectiveCrf);
     }
 
     [Fact]
-    public void HevcDefaultsToCrf22()
+    public void H264DefaultsToCrf18()
     {
-        Opt o = Opt.Parse(new[] { "--input", "clip.mp4", "--codec", "hevc" });
+        Opt o = Opt.Parse(new[] { "--input", "clip.mp4", "--codec", "h264" });
 
-        Assert.Equal("hevc", o.Codec);
-        Assert.Equal(22, o.EffectiveCrf);
+        Assert.Equal("h264", o.Codec);
+        Assert.Equal(18, o.EffectiveCrf);
     }
 
     [Fact]

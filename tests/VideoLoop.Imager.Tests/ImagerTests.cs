@@ -467,3 +467,62 @@ public class ExpandedImageTests
         Assert.Equal("box-7", VideoLoop.Imager.ImagerJob.ExpandHostname("box-{n}", 7));
     }
 }
+
+public class VideoAndCardSizeTests : IDisposable
+{
+    private readonly string video = Path.GetTempFileName();
+
+    public void Dispose()
+    {
+        File.Delete(video);
+    }
+
+    [Fact]
+    public void AGitLfsPlaceholderIsRefused()
+    {
+        File.WriteAllText(video, "version https://git-lfs.github.com/spec/v1\noid sha256:0123\nsize 123456789\n");
+
+        var error = Assert.Throws<InvalidDataException>(() => ImagerJob.CheckVideo(video));
+
+        Assert.Contains("git lfs pull", error.Message);
+        Assert.Contains("--video", error.Message);
+    }
+
+    [Fact]
+    public void AFileOverTheFat32LimitIsRefused()
+    {
+        // SetLength makes the file big without writing 4 GB.
+        using (var stream = File.OpenWrite(video))
+        {
+            stream.SetLength(uint.MaxValue);
+        }
+
+        ImagerJob.CheckVideo(video); // 4 GiB minus 1 byte still fits
+
+        using (var stream = File.OpenWrite(video))
+        {
+            stream.SetLength(uint.MaxValue + 1L);
+        }
+
+        var error = Assert.Throws<InvalidDataException>(() => ImagerJob.CheckVideo(video));
+
+        Assert.Contains("4 GB", error.Message);
+    }
+
+    [Fact]
+    public void TheCardNeedsRoomForASecondCopyOfTheVideo()
+    {
+        ImagerJob.CheckCardSize(imageBytes: 6_000_000_000, videoBytes: 2_000_000_000, cardBytes: 8_000_000_000);
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => ImagerJob.CheckCardSize(imageBytes: 6_000_000_000, videoBytes: 2_000_000_000, cardBytes: 7_900_000_000));
+
+        Assert.Contains("two copies of the video", error.Message);
+    }
+
+    [Fact]
+    public void AnUnknownImageSizeIsNotChecked()
+    {
+        ImagerJob.CheckCardSize(imageBytes: 0, videoBytes: 2_000_000_000, cardBytes: 1_000_000_000);
+    }
+}
