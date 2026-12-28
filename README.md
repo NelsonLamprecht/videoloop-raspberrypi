@@ -37,6 +37,7 @@ Put the card in a PC and open the `videoloop` folder on its boot partition. `fir
 
 ## More
 
+- [docs/SPEC.md](docs/SPEC.md): what it must do, and what has been confirmed on a real Pi
 - [docs/GUIDE.md](docs/GUIDE.md): making and running cards, logs, troubleshooting and all settings
 - [docs/BUILDING.md](docs/BUILDING.md): tests, building the image and making a release
 
@@ -53,17 +54,6 @@ Put the card in a PC and open the `videoloop` folder on its boot partition. `fir
 | `.github/` | Checks, image builds and releases on GitHub |
 | `docs/` | The guides and the source code offer |
 | `out/` | Your prepared clips, downloaded images and card records (not in git) |
-
-## Status
-
-Works: a Pi 4 in an NComputing RX420 case, with image rc11, plays a 1080p60 HEVC clip with hardware decoding.
-
-Not yet confirmed on a real Pi:
-
-- long runs
-- a 4K TV
-- the case's power button on GPIO 3
-- changes made since rc11
 
 ## Future ideas
 
