@@ -16,7 +16,7 @@ Run the commands in PowerShell from the repository root.
 **1. Prepare a clip.** This hides the loop point and converts the clip to a format the Pi plays well.
 
 ```powershell
-dotnet run --project src/VideoLoop.Prep -c Release -- --input clip.mp4 --out out/loop.mkv --codec hevc
+dotnet run --project src/VideoLoop.Prep -c Release -- --input clip.mp4 --out out/loop.mkv
 ```
 
 **2. Write the card.** Open PowerShell as administrator. Replace the tag with one from the [releases page](https://github.com/NelsonLamprecht/videoloop-raspberrypi/releases).

@@ -12,10 +12,10 @@ namespace VideoLoop.Prep;
 ///   2. ffmpeg makes it loop without a visible jump. The clip is "cross-dissolved" onto itself: its last F frames
 ///      are blended into its first F frames, and the result is the clip without those first F frames.
 ///      When the player jumps from the last frame back to the first, the picture continues smoothly.
-///   3. The picture is scaled and cropped to 1920x1080 and encoded as H.264 High profile level 4.2 (the default),
-///      which the Pi 4 can play (hardware-decoded when the player manages it, otherwise by its four CPU cores), or
-///      with --codec hevc as HEVC Main profile level 4.1, which both the Pi 4 and the Pi 5 decode in hardware and
-///      which gives a smaller file at the same quality. The frame rate is kept up to 60 fps at 1080p or smaller (up
+///   3. The picture is scaled and cropped to 1920x1080 and encoded as HEVC Main profile level 4.1 (the default),
+///      which is hardware-decoded on a Pi 4 (confirmed) and gives a smaller file at the same quality, or with
+///      --codec h264 as H.264 High profile level 4.2, which the Pi 4 can play (hardware-decoded when the player
+///      manages it, otherwise by its four CPU cores). The frame rate is kept up to 60 fps at 1080p or smaller (up
 ///      to 30 fps above that); see FrameRate. The peak bitrate follows the source's own bitrate, at most 10 Mbit/s,
 ///      so the result is not bigger than the clip it came from; see Bitrate.
 ///   4. Sound: the clip's own sound, if it has any, is looped with the same cross-fade so the loop point has no
@@ -499,7 +499,7 @@ internal sealed class Opt
 {
     public bool Help;
     public string? Input;
-    public string Out = "video.mkv", Ffmpeg = "ffmpeg", Ffprobe = "ffprobe", Preset = "slow", Audio = "keep", Codec = "h264";
+    public string Out = "video.mkv", Ffmpeg = "ffmpeg", Ffprobe = "ffprobe", Preset = "slow", Audio = "keep", Codec = "hevc";
     public int Width = 1920, Height = 1080;
     public double FadeSeconds = 2;
     public double? Fps;
@@ -540,7 +540,7 @@ internal sealed class Opt
     public int EffectiveCrf => Crf ?? (Codec == "hevc" ? DefaultCrfHevc : DefaultCrfH264);
 
     public static void PrintHelp() => Console.WriteLine("""
-        VideoLoopPrep - turn a video into a seamless, Pi-friendly 1080p H.264 or HEVC loop
+        VideoLoopPrep - turn a video into a seamless, Pi-friendly 1080p HEVC or H.264 loop
 
           --input FILE|URL     the clip to prepare (required). A file you downloaded, or a direct video URL
           --out FILE.mkv       result (default video.mkv). A record of how it was made goes next to it as FILE.mkv.json
@@ -553,9 +553,9 @@ internal sealed class Opt
           --size WxH           output size, two even numbers (default 1920x1080; the picture is scaled and cropped to fill it)
           --fps N              output frame rate. Default: the clip's own rate, at most 60 fps for 1080p or smaller
                                (portrait 1080x1920 too) and at most 30 fps for bigger sizes
-          --codec NAME         h264 (default): plays everywhere   hevc: H.265, a smaller file at the same quality
-                               (hardware-decoded on the Pi 4 and Pi 5; slower to encode)
-          --crf N              quality, lower = better and bigger (default 18 for h264, 22 for hevc)
+          --codec NAME         hevc (default): H.265, a smaller file at the same quality (hardware-decoded on a
+                               Pi 4; slower to encode)   h264: plays everywhere
+          --crf N              quality, lower = better and bigger (default 22 for hevc, 18 for h264)
           --maxrate RATE       peak bitrate, such as 8M or 8000k. Default: the clip's own bitrate (scaled down
                                when the output is smaller), at most 10M and at least 1M
           --preset NAME        encoder preset: veryfast ... slow ... veryslow (default slow)

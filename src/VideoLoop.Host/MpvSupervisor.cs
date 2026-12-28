@@ -44,6 +44,30 @@ internal sealed class MpvSupervisor : BackgroundService
     /// <summary>Time for mpv to exit after a quit or a kill.</summary>
     private static readonly TimeSpan ExitWaitTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>Longest mpv message kept in a reason: enough for one error, and keeps events.log lines small.</summary>
+    private const int MaxMessageChars = 200;
+
+    /// <summary>
+    /// Why mpv ended by itself, with the last line it printed, if any. That line may be an old warning, so it is
+    /// not called the cause.
+    /// </summary>
+    internal static string ExitReason(int exitCode, string? lastMessage)
+    {
+        var reason = $"mpv exited with code {exitCode}";
+        if (string.IsNullOrWhiteSpace(lastMessage))
+        {
+            return reason;
+        }
+
+        var message = lastMessage.Trim();
+        if (message.Length > MaxMessageChars)
+        {
+            message = message[..MaxMessageChars] + "...";
+        }
+
+        return $"{reason}; its last message: {message}";
+    }
+
     /// <summary>
     /// Exponential backoff: the wait before restart number <paramref name="failures"/>+1 in a row is
     /// first * 2^failures seconds, never more than <paramref name="max"/> (1, 2, 4, 8 ... 60 s with the defaults).
@@ -146,11 +170,14 @@ internal sealed class MpvSupervisor : BackgroundService
             psi.Environment.Remove(name);
         }
 
+        // The last line of this mpv run, from either stream. The handlers run on other threads, hence Volatile.
+        string? lastMessage = null;
         using var mpv = new Process { StartInfo = psi, EnableRaisingEvents = true };
         mpv.OutputDataReceived += (_, e) =>
         {
             if (!string.IsNullOrWhiteSpace(e.Data))
             {
+                Volatile.Write(ref lastMessage, e.Data);
                 _log.LogInformation("mpv: {Line}", e.Data);
             }
         };
@@ -158,6 +185,7 @@ internal sealed class MpvSupervisor : BackgroundService
         {
             if (!string.IsNullOrWhiteSpace(e.Data))
             {
+                Volatile.Write(ref lastMessage, e.Data);
                 _log.LogWarning("mpv: {Line}", e.Data);
             }
         };
@@ -183,7 +211,8 @@ internal sealed class MpvSupervisor : BackgroundService
 
             if (first == exited)
             {
-                return $"mpv exited with code {mpv.ExitCode}";
+                // WaitForExitAsync also waits until all output has been read, so the last line is in.
+                return ExitReason(mpv.ExitCode, Volatile.Read(ref lastMessage));
             }
 
             return await watcher;   // the watcher gave up on a stuck mpv; it is still running, so it is stopped below
@@ -224,11 +253,12 @@ internal sealed class MpvSupervisor : BackgroundService
         // --loop-file=inf       repeat the one file forever (the video is prepared to loop without a jump)
         yield return "--loop-file=inf";
 
-        // --no-terminal         do not read the keyboard or draw status text
+        // --input-terminal=no   do not read keys from the terminal (tty1 in the service). Not --no-terminal: that
+        //                       also hides the warnings and errors
         // --no-osc              no on-screen controls
         // --osd-level=0         no on-screen text of any kind
         // --no-input-default-bindings   a stray key press on a connected keyboard must not pause or quit the video
-        yield return "--no-terminal";
+        yield return "--input-terminal=no";
         yield return "--no-osc";
         yield return "--osd-level=0";
         yield return "--no-input-default-bindings";

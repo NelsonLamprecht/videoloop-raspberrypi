@@ -66,10 +66,6 @@ ProtectKernelModules=yes
 ProtectControlGroups=yes
 # No creating setuid or setgid files.
 RestrictSUIDSGID=yes
-# Memory cap for host + mpv. A 1080p loop needs a few hundred MB (GPU CMA memory is not counted). 768 MB leaves
-# headroom on every Pi 4 (1 GB+) and stops a leak before it eats the overlay's RAM and freezes the Pi;
-# hitting it kills the player and Restart=always starts it again.
-MemoryMax=768M
 
 [Install]
 WantedBy=multi-user.target

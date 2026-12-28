@@ -20,6 +20,31 @@ public class RestartDelayTests
     }
 }
 
+public class ExitReasonTests
+{
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void WithoutAMessageOnlyTheCodeIsGiven(string? message)
+    {
+        Assert.Equal("mpv exited with code 2", MpvSupervisor.ExitReason(2, message));
+    }
+
+    [Fact]
+    public void TheLastMessageIsAdded()
+    {
+        Assert.Equal("mpv exited with code 2; its last message: Failed to open.", MpvSupervisor.ExitReason(2, "Failed to open. "));
+    }
+
+    [Fact]
+    public void ALongMessageIsCutTo200Characters()
+    {
+        Assert.Equal(
+            "mpv exited with code 2; its last message: " + new string('x', 200) + "...",
+            MpvSupervisor.ExitReason(2, new string('x', 201)));
+    }
+}
+
 public class PlayerOptionsValidatorTests
 {
     [Fact]

@@ -77,10 +77,7 @@ public sealed class ImagerJob(ImagerSettings settings)
             // Uncompressed size from the manifest: checked here before writing. Unknown (0, no manifest): the write
             // itself stops with "bigger than the card" when it runs out of room.
             var imageBytes = Image.ExtractSize == 0 ? 0 : Image.ExtractSize + layout.AddedBytes;
-            if (imageBytes > disk.SizeBytes)
-            {
-                throw new InvalidOperationException($"The image needs {imageBytes / 1e9:0.0} GB but the card is {disk.SizeBytes / 1e9:0.0} GB.");
-            }
+            CheckCardSize(imageBytes, Video.SizeBytes, disk.SizeBytes);
 
             addedBytes = layout.AddedBytes;
             (sha, length) = platform.Write(disk, layout, imageBytes, cancel);
@@ -195,6 +192,43 @@ public sealed class ImagerJob(ImagerSettings settings)
         return result;
     }
 
+    /// <summary>Refuses a video that cannot work on a card: a Git LFS placeholder, or a file too big for FAT32.</summary>
+    internal static void CheckVideo(string path)
+    {
+        // Every Git LFS pointer file starts with this text.
+        var marker = "version https://git-lfs.github.com/spec/"u8;
+        using var stream = File.OpenRead(path);
+        var head = new byte[marker.Length];
+        var read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+        if (head.AsSpan(0, read).SequenceEqual(marker))
+        {
+            throw new InvalidDataException(
+                $"{path} is only a Git LFS placeholder, not the video itself. Run \"git lfs install\" and \"git lfs pull\" to download it, or pass another file with --video.");
+        }
+
+        // FAT32 stores a file's size in 32 bits, so the largest file is 4 GiB minus 1 byte.
+        if (stream.Length > uint.MaxValue)
+        {
+            throw new InvalidDataException(
+                $"{path} is {stream.Length / 1e9:0.0} GB, but the card's boot partition cannot hold a file over 4 GB. Prepare a smaller one with VideoLoop.Prep, for example with a shorter --length or a higher --crf.");
+        }
+    }
+
+    /// <summary>
+    /// Refuses a card without room for the image and two copies of the video. <paramref name="imageBytes"/> (0 when
+    /// unknown: not checked) already includes the copy on the boot partition.
+    /// </summary>
+    internal static void CheckCardSize(long imageBytes, long videoBytes, long cardBytes)
+    {
+        // First boot copies the video to the root partition. Slightly strict: the image has some free space there.
+        var neededBytes = imageBytes + videoBytes;
+        if (imageBytes > 0 && neededBytes > cardBytes)
+        {
+            throw new InvalidOperationException(
+                $"The card is too small: the image and two copies of the video need {neededBytes / 1e9:0.0} GB but the card is {cardBytes / 1e9:0.0} GB.");
+        }
+    }
+
     private Payload BuildPayload()
     {
         var root = FindRepositoryRoot();
@@ -213,6 +247,8 @@ public sealed class ImagerJob(ImagerSettings settings)
         {
             throw new FileNotFoundException($"Video not found: {video}");
         }
+
+        CheckVideo(video);
 
         // asound.conf is generated from the settings and appsettings.json is rewritten from them, so neither
         // is in this list; nor is firstboot.sh, which is part of the image.

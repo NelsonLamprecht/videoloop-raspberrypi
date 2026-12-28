@@ -15,14 +15,14 @@ Run the PC commands in PowerShell from the repository root. Paths on the card, s
 Prep blends the end of the clip into the start, scales it to 1080p and keeps its sound. You need ffmpeg on your PATH.
 
 ```powershell
-# HEVC: a smaller file, confirmed to play with hardware decoding on a Pi 4
-dotnet run --project src/VideoLoop.Prep -c Release -- --input clip.mp4 --out out/loop.mkv --codec hevc
-
-# H.264, the default: faster to encode
+# HEVC, the default: a smaller file, confirmed to play with hardware decoding on a Pi 4
 dotnet run --project src/VideoLoop.Prep -c Release -- --input clip.mp4 --out out/loop.mkv
 
+# H.264: faster to encode, but not confirmed with hardware decoding on a Pi
+dotnet run --project src/VideoLoop.Prep -c Release -- --input clip.mp4 --out out/loop.mkv --codec h264
+
 # Smaller still: 30 fps and lower quality
-dotnet run --project src/VideoLoop.Prep -c Release -- --input clip.mp4 --out out/loop.mkv --codec hevc --fps 30 --crf 24
+dotnet run --project src/VideoLoop.Prep -c Release -- --input clip.mp4 --out out/loop.mkv --fps 30 --crf 24
 
 # A 10-minute loop, starting 5 minutes into the clip
 dotnet run --project src/VideoLoop.Prep -c Release -- --input clip.mp4 --out out/loop.mkv --length 10m --start 5m
@@ -30,7 +30,7 @@ dotnet run --project src/VideoLoop.Prep -c Release -- --input clip.mp4 --out out
 
 - **Always prepare AV1 clips.** The Pi 4 has no AV1 hardware decoder.
 - **If you can see the loop point,** use a longer blend, such as `--fade 4`. The default is 2 seconds.
-- **Keep the file under 4 GB.** The card's boot partition is FAT32, which cannot hold a bigger file.
+- **Keep the file under 4 GB.** The card's boot partition is FAT32, which cannot hold a bigger file. The card also needs room for the video twice.
 
 Play `out/loop.mkv` on repeat on your PC before you write it. Prep also writes `out/loop.mkv.json`, a record of how the clip was made. See [all Prep options](#clip-preparation-options).
 
@@ -151,6 +151,7 @@ The date can be wrong, because the Pi has no clock battery. Use `boot` and `up` 
 
 - **"No published release":** there is no full release yet. Name a prerelease with `--image-tag`.
 - **The card is not offered:** run `--list` to see why.
+- **The video is a Git LFS placeholder:** run `git lfs install`, then `git lfs pull`, or name another video with `--video`.
 - **"Could not lock":** close any Explorer window or program that uses the card.
 - **"does not read back what was written":** try another card.
 
@@ -164,7 +165,7 @@ The date can be wrong, because the Pi has no clock battery. Use `boot` and `up` 
 
 - **Black screen:** read the last lines of `events.log`. `player-stopped` gives the reason.
 - **"Loading" does not go away:** delete `splash`, `quiet` and `loglevel=3` from the line in `cmdline.txt` to see the boot text.
-- **Choppy video:** read the last `playback` line. If it says `decode=cpu`, prepare the clip as HEVC. Otherwise try `--fps 30` or `--size 1280x720`.
+- **Choppy video:** read the last `playback` line. If it says `decode=cpu`, prepare the clip with Prep's default, HEVC. Otherwise try `--fps 30` or `--size 1280x720`.
 - **4K TV:** the player picks 1080p at 60 Hz if the TV offers it. This is not confirmed on a real TV. To use the TV's own choice, add `"--drm-mode=preferred"` to `ExtraArguments`.
 - **No sound:** use the micro-HDMI port next to the power port, or set `HdmiPort` to 1. Check that the clip has sound with `ffprobe out/loop.mkv`. On the Pi, test with `speaker-test -c2 -D default`.
 
@@ -274,8 +275,8 @@ A power cut during a write to `events.log` can, rarely, damage the boot partitio
 | `--audio <mode>` | `keep` | `keep` or `none` |
 | `--size <WxH>` | `1920x1080` | Picture size, two even numbers. The clip is cropped to fill it. |
 | `--fps <number>` | the clip's own | At most 60 by default, or 30 for sizes above 1080p |
-| `--codec <name>` | `h264` | `h264` or `hevc` |
-| `--crf <number>` | `18` for H.264, `22` for HEVC | Quality. Lower is better and bigger. |
+| `--codec <name>` | `hevc` | `hevc` or `h264` |
+| `--crf <number>` | `22` for HEVC, `18` for H.264 | Quality. Lower is better and bigger. |
 | `--maxrate <rate>` | the clip's own, 1M to 10M | Peak bitrate, such as `8M` |
 | `--preset <name>` | `slow` | Encoder speed, from `veryfast` to `veryslow` |
 | `--ffmpeg <path>`, `--ffprobe <path>` | from PATH | Where the ffmpeg programs are |
