@@ -389,6 +389,14 @@ done
 [ -f "$MNT/usr/lib/systemd/system/systemd-remount-fs.service" ] || die "the base image has no systemd-remount-fs.service: deploy/remount-fs-videoloop.conf would have no effect (check how the base image remounts / now)"
 [ -f "$MNT/etc/rpi/swap.conf" ] || die "the base image has no /etc/rpi/swap.conf, so rpi-swap is not installed: deploy/swap-videoloop.conf would have no effect (check how the base image sets up swap now)"
 
+# A boot partition that cannot be mounted must not stop the video: without "nofail" the Pi ends up in emergency mode.
+# x-systemd.before: "nofail" alone also stops the boot from waiting for the mount, and videoloop.service needs it mounted
+# to open events.log.
+BOOT_MOUNT_OPTIONS=nofail,x-systemd.before=local-fs.target
+sed -i -E "s|^([^#[:space:]]+[[:space:]]+/boot/firmware[[:space:]]+vfat[[:space:]]+[^[:space:]]+)|\\1,${BOOT_MOUNT_OPTIONS}|" "$MNT/etc/fstab"
+grep -qE "^[^#[:space:]]+[[:space:]]+/boot/firmware[[:space:]]+vfat[[:space:]]+[^[:space:]]+,${BOOT_MOUNT_OPTIONS}[[:space:]]" "$MNT/etc/fstab" \
+  || die "could not add $BOOT_MOUNT_OPTIONS to the /boot/firmware line in /etc/fstab (check how the base image mounts it now)"
+
 # ----- Make the chroot usable for apt -----
 # resolv.conf is usually a symlink in the image; move it aside (mv keeps the symlink) and restore it later.
 SAVED_SUFFIX=.videoloop-saved

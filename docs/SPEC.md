@@ -26,10 +26,8 @@ Each line below can be checked on a real Pi. Tests and emulators don't count. Be
 
 ## What a restart does not fix
 
-A restart starts the player fresh, and the read-only mode discards anything that changed on the main partition. It does not fix these:
+A restart starts the player fresh, and the read-only mode discards anything that changed on the main partition. If Linux can't open the boot partition, the video still plays, but without a log. These need more than a restart:
 
-- **A badly damaged boot partition.** If the Pi can't open it, it stops before the video starts, at every power-on. This follows from the image's settings and has not been reproduced.
-- **A bad copy of the video.** Nothing checks the copy on the card, so a damaged one is played again after every restart.
-- **A failing SD card.** Only a new card helps.
-
-If one of these happens, write the card again, on a new card if the old one is failing.
+- **Damage to the files the Pi starts from.** They are on the boot partition too, and without them the Pi can't start at all. Write the card again.
+- **A damaged video on a new card.** First-boot setup checks the video and shows `FAILED` instead of playing it. If it fails again after a restart, write the card again.
+- **A failing SD card.** Use a new card.

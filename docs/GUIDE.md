@@ -74,7 +74,7 @@ The card holds a key derived from the Wi-Fi password, not the password itself. T
 
 | When | What you see |
 | --- | --- |
-| First boot | "Loading", then "Setting up for the first time" with a progress bar while the video is copied. Keep the power on. If it is cut, setup starts again at the next power-on. |
+| First boot | "Loading", then "Setting up for the first time" with a progress bar while the video is copied. The full bar stays a moment while the copy is checked. Keep the power on. If it is cut, setup starts again at the next power-on. |
 | One restart | "Loading" again. This restart is planned: it switches on the read-only mode that protects the card. |
 | Later boots | "Loading", then the video |
 
@@ -158,12 +158,14 @@ The date can be wrong, because the Pi has no clock battery. Use `boot` and `up` 
 **First boot**
 
 - **`FAILED` on screen, or a fast-blinking LED:** read `videoloop/firstboot-log.txt`. Fix the cause, or write the card again. Then turn the Pi off and on: setup retries by itself.
+- **"the video on the card is damaged":** turn the Pi off and on to try again. If it says so again, write the card again.
 - **"image is too old":** write the card again with a newer image, from the same version as the imager.
 - **It keeps restarting:** only one restart is planned. Check the power supply, then `firstboot-log.txt` and `events.log`.
 
 **Picture and sound**
 
 - **Black screen:** read the last lines of `events.log`. `player-stopped` gives the reason.
+- **The video plays, but `events.log` has nothing new:** the boot partition may be damaged. The Pi plays without it. Write the card again.
 - **"Loading" does not go away:** delete `splash`, `quiet` and `loglevel=3` from the line in `cmdline.txt` to see the boot text.
 - **Choppy video:** read the last `playback` line. If it says `decode=cpu`, prepare the clip with Prep's default, HEVC. Otherwise try `--fps 30` or `--size 1280x720`.
 - **4K TV:** the player picks 1080p at 60 Hz if the TV offers it. This is not confirmed on a real TV. To use the TV's own choice, add `"--drm-mode=preferred"` to `ExtraArguments`.
@@ -261,7 +263,7 @@ Settings marked * are not in the file; add them to change them.
 | `EventsLogMaxBytes` | `1048576` | Size at which the log moves to `events.log.1`. At least 4096. |
 | `DiagnosticsIntervalSeconds` | `300` | Time between `playback` lines, 10 to 86400. `0` switches them off. |
 
-A power cut during a write to `events.log` can, rarely, damage the boot partition. Fewer or no `playback` lines lower that risk.
+A power cut during a write to `events.log` can, rarely, damage the boot partition. The video still plays if only the log is lost, but not if the Pi's startup files are damaged. Fewer or no `playback` lines lower that risk.
 
 ### Clip preparation options
 

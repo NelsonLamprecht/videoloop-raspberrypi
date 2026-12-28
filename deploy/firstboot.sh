@@ -292,6 +292,21 @@ if { : 2>/dev/null >> "$TTY"; } 2>/dev/null; then
 else
   copy_video "$HERE/video.mkv" "$VIDEO_TMP" "$video_bytes" none || { echo "ERROR: copying the video failed" >&2; exit 1; }
 fi
+# Compare the copy with the SHA-256 the imager recorded, so a damaged video is found now and not on the TV.
+status "Checking the video..."
+video_sha256="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["video"]["sha256"])' "$HERE/provenance.json" 2>/dev/null || true)"
+if [[ "$video_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+  # Forget the copy in RAM (iflag=nocache with count=0), so the check reads the card.
+  dd if="$VIDEO_TMP" iflag=nocache count=0 status=none || true
+  if ! echo "$video_sha256  $VIDEO_TMP" | sha256sum --check --status; then
+    rm -f "$VIDEO_TMP"
+    echo "ERROR: the video on the card is damaged (its SHA-256 is not the one in provenance.json). Turn the Pi off and on to try again; if it happens again, write the card again." >&2
+    exit 1
+  fi
+  echo "The video matches its SHA-256."
+else
+  echo "WARNING: the video was not checked: no usable SHA-256 in $HERE/provenance.json."
+fi
 chmod 0644 "$VIDEO_TMP"
 mv -f "$VIDEO_TMP" /opt/videoloop/video.mkv
 
